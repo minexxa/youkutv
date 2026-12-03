@@ -35,7 +35,11 @@
             android:layout_marginTop="24dp"
             android:text="@string/login_waiting"
             android:textColor="@color/text_secondary"
-            android:textSize="20sp" />
+            android:textSize="20sp"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:background="@drawable/btn_focus"
+            android:paddingHorizontal="20dp" android:paddingVertical="8dp" />
 
         <TextView
             android:layout_width="wrap_content"

@@ -76,12 +76,22 @@ class CardPresenter : Presenter() {
 
     override fun onBindViewHolder(viewHolder: ViewHolder, item: Any) {
         val card = item as VideoCard
-        viewHolder.view.findViewById<TextView>(R.id.tvTitle).text = card.title
-        viewHolder.view.findViewById<TextView>(R.id.tvSub).text = card.sub.orEmpty()
-        val iv = viewHolder.view.findViewById<ImageView>(R.id.ivPoster)
+        val v = viewHolder.view
+        v.findViewById<TextView>(R.id.tvTitle).text = card.title
+        v.findViewById<TextView>(R.id.tvSub).text = card.sub.orEmpty()
+        val iv = v.findViewById<ImageView>(R.id.ivPoster)
         card.poster?.let {
             Glide.with(iv.context).load(it).centerCrop().into(iv)
         } ?: iv.setImageResource(android.R.drawable.ic_menu_report_image)
+
+        // TV 焦点动效：聚焦时放大，同时标题变橙色，遥控器操作一目了然
+        v.onFocusChangeListener = android.view.View.OnFocusChangeListener { view, hasFocus ->
+            val scale = if (hasFocus) 1.10f else 1.0f
+            view.animate().scaleX(scale).scaleY(scale).setDuration(150).start()
+            view.findViewById<TextView>(R.id.tvTitle).setTextColor(
+                if (hasFocus) 0xFFFF5000.toInt() else 0xFFFFFFFF.toInt()
+            )
+        }
     }
 
     override fun onUnbindViewHolder(viewHolder: ViewHolder) {

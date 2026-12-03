@@ -73,6 +73,15 @@ class DetailsActivity : AppCompatActivity() {
                     h.itemView.setOnClickListener {
                         PlaybackActivity.start(this@DetailsActivity, list[pos].vid, tvTitle.text.toString())
                     }
+                    // TV 焦点动效：聚焦放大 + 文字变橙
+                    h.itemView.onFocusChangeListener =
+                        android.view.View.OnFocusChangeListener { view, hasFocus ->
+                            val scale = if (hasFocus) 1.10f else 1.0f
+                            view.animate().scaleX(scale).scaleY(scale).setDuration(150).start()
+                            h.tv.setTextColor(
+                                if (hasFocus) 0xFFFF5000.toInt() else 0xFFFFFFFF.toInt()
+                            )
+                        }
                 }
             }
         }
