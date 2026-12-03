@@ -1,0 +1,53 @@
+# 优酷TV（YoukuTV）
+
+Android TV 端第三方优酷客户端。**使用自己登录的账号、在自己账号权限内观看视频，不破解 VIP**——登录态来自用户本人扫码，播放清晰度跟随账号。
+
+> ⚠️ 免责声明：本项目仅供学习研究，访问优酷数据属灰色地带（违反平台用户协议），请勿分发、勿商用。异常请求可能触发优酷风控导致账号受限。
+
+## 工程结构
+
+```
+app/src/main/java/com/youku/tv/
+├── App.kt                          # Application 入口
+├── data/
+│   ├── model/Models.kt             # VideoCard / VideoDetail / Episode
+│   ├── db/AppDatabase.kt           # Room：收藏 + 历史（含断点续播）
+│   ├── remote/Http.kt              # OkHttp 统一客户端（UA/Referer/Cookie/限频）
+│   └── repo/YoukuRepository.kt     # 爬取层：分类/搜索/详情/分集（防御式解析）
+├── auth/
+│   ├── SessionManager.kt           # 登录态持久化（原生 Cookie + WebView 同步）
+│   └── QrLoginHelper.kt            # 扫码登录（lgToken 轮询）
+├── playback/
+│   ├── PlayUrlResolver.kt          # 通道1：原生解析 m3u8（带登录 Cookie）
+│   ├── PlaybackActivity.kt         # Media3/ExoPlayer 播放，失败自动降级
+│   └── WebPlayerActivity.kt        # 通道2：WebView 官方 H5 播放页兜底
+└── ui/
+    ├── HomeActivity.kt             # Leanback 首页（分类海报墙）
+    ├── SearchActivity.kt           # 搜索（软键盘输入 + 防抖）
+    ├── DetailsActivity.kt          # 详情 + 剧集列表 + 收藏
+    ├── LoginActivity.kt            # 扫码登录（原生二维码界面）
+    └── WebLoginActivity.kt         # 备用网页登录
+```
+
+## 构建运行
+
+1. 用 Android Studio（Hedgehog 及以上）打开 `YoukuTV/`；
+2. Android SDK 34 + JDK 17；
+3. 真机/模拟器安装：`./gradlew installDebug`，或 Android Studio 直接 Run。
+
+## 上线前必须做的「真机校准」（3 处 TODO）
+
+沙箱/数据中心 IP 会被优酷风控拦截，以下接口需在**家庭网络真机环境抓包核对**一次：
+
+| 位置 | 内容 | 说明 |
+|---|---|---|
+| `QrLoginHelper` | 二维码生成/轮询端点 | 淘宝统一扫码流程公开可查，核对参数与域名差异 |
+| `YoukuRepository` | 分类/搜索页内嵌 JSON 结构 | 字段路径已做递归兜底，核对入口 URL 是否需更新 |
+| `PlayUrlResolver` | playurl 接口及签名 | 优酷现版本有 m5/walawala 签名，需抓包后补 sign 计算；在此之前会自动降级 WebView 播放（功能不受影响，体验差一档） |
+
+## 设计原则
+
+- **不碰账密**：登录全部由用户在官方入口完成（扫码确认 / 官方登录页），App 只持久化 Cookie；
+- **权限跟随账号**：能否看 VIP 内容、最高清晰度，完全由账号自身决定，代码不做任何绕过；
+- **克制请求**：数据层加缓存思路已预留、分类逐行加载、防抖搜索，降低风控触发概率；
+- **双通道兜底**：原生解析失败自动降级 WebView 官方播放页，保证 App 永远可用。

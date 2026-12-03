@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">优酷TV</string>
+    <string name="login_title">扫码登录优酷账号</string>
+    <string name="login_tip">请使用手机优酷App「扫一扫」扫描左侧二维码并确认登录</string>
+    <string name="login_waiting">等待扫码…</string>
+    <string name="login_scanned">已扫码，请在手机上确认…</string>
+    <string name="login_expired">二维码已过期，请刷新</string>
+    <string name="login_success">登录成功！</string>
+    <string name="login_failed">登录失败，请重试</string>
+</resources>
