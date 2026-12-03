@@ -52,7 +52,7 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private suspend fun pollLoop(lgToken: String, tvStatus: TextView) {
-        while (isActive) {
+        while (true) {
             val r = QrLoginHelper.poll(lgToken)
             when (r.state) {
                 QrLoginHelper.STATE_WAITING -> tvStatus.text = getString(R.string.login_waiting)

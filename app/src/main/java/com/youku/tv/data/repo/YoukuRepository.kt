@@ -70,7 +70,7 @@ object YoukuRepository {
             val desc = findFirstString(root, "description") ?: findFirstString(root, "subTitle")
             val score = findFirstString(root, "score")
             val episodes = parseEpisodes(root)
-            VideoDetail(title, vid, showId, poster, desc, score, episodes)
+            VideoDetail(title ?: "未知标题", vid, showId, poster, desc, score, episodes)
         } catch (e: Exception) {
             null
         }

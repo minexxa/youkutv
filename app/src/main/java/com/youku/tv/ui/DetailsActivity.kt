@@ -52,10 +52,11 @@ class DetailsActivity : AppCompatActivity() {
                 PlaybackActivity.start(this@DetailsActivity, vid, tvTitle.text.toString())
             }
             tvFav.setOnClickListener {
-                AppDatabase.get(this@DetailsActivity).favoriteDao().upsert(
-                    FavoriteEntity(vid, tvTitle.text.toString(), detail?.poster, detail?.showId,
-                        System.currentTimeMillis())
-                )
+                val fav = FavoriteEntity(vid, tvTitle.text.toString(), detail?.poster, detail?.showId,
+                    System.currentTimeMillis())
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    AppDatabase.get(this@DetailsActivity).favoriteDao().upsert(fav)
+                }
                 tvFav.text = "✓ 已收藏"
             }
 

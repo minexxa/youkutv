@@ -7,6 +7,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
+import com.youku.tv.R
 import com.youku.tv.auth.SessionManager
 
 /** 备用登录入口：WebView 打开官方登录页（扫码接口异常时使用，同样是用户自己在官方页面操作） */

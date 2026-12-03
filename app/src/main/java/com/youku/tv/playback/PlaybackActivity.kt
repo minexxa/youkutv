@@ -50,13 +50,17 @@ class PlaybackActivity : AppCompatActivity() {
         override fun run() {
             player?.let { p ->
                 if (p.duration > 0) {
-                    AppDatabase.get(this@PlaybackActivity).historyDao().upsert(
-                        HistoryEntity(
-                            vid = vid, title = title, poster = null, showId = null,
-                            positionMs = p.currentPosition.coerceAtLeast(0),
-                            durationMs = p.duration, updatedAt = System.currentTimeMillis()
+                    val position = p.currentPosition.coerceAtLeast(0)
+                    val duration = p.duration
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        AppDatabase.get(this@PlaybackActivity).historyDao().upsert(
+                            HistoryEntity(
+                                vid = vid, title = title, poster = null, showId = null,
+                                positionMs = position,
+                                durationMs = duration, updatedAt = System.currentTimeMillis()
+                            )
                         )
-                    )
+                    }
                 }
             }
             handler.postDelayed(this, 10_000)
