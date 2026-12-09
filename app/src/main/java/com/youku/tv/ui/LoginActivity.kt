@@ -1,10 +1,15 @@
 package com.youku.tv.ui
 
-import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
 import androidx.lifecycle.lifecycleScope
 import com.youku.tv.R
 import com.youku.tv.auth.QrLoginHelper
@@ -41,7 +46,25 @@ class LoginActivity : FragmentActivity() {
         pollJob = lifecycleScope.launch {
             try {
                 val qr = QrLoginHelper.generate()
-                ivQr.setImageBitmap(QrLoginHelper.render(qr.content, 640))
+                // 优先显示接口返回的官方二维码图片；下载失败再用 zxing 生成兜底链接
+                if (!qr.imageUrl.isNullOrBlank()) {
+                    Glide.with(ivQr).load(qr.imageUrl)
+                        .listener(object : RequestListener<Drawable> {
+                            override fun onLoadFailed(
+                                e: GlideException?, model: Any?,
+                                target: Target<Drawable>, isFirstResource: Boolean
+                            ): Boolean {
+                                ivQr.setImageBitmap(QrLoginHelper.render(qr.content, 640))
+                                return false
+                            }
+                            override fun onResourceReady(
+                                resource: Drawable, model: Any?, target: Target<Drawable>,
+                                dataSource: DataSource, isFirstResource: Boolean
+                            ): Boolean = false
+                        }).into(ivQr)
+                } else {
+                    ivQr.setImageBitmap(QrLoginHelper.render(qr.content, 640))
+                }
                 pollLoop(qr.lgToken, tvStatus)
             } catch (e: Exception) {
                 tvStatus.text = getString(R.string.login_failed) + "：${e.message}"

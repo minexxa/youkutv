@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 /**
  * 统一 HTTP 客户端：
  * 1. 伪装浏览器 UA / Referer，降低风控触发概率
- * 2. 自动携带登录 Cookie（SessionManager）
+ * 2. CookieJar 自动保存/携带登录 Cookie（SessionManager 持久化，原生与 WebView 共用）
  * 3. 每域名串行限速，克制请求频率
  */
 object Http {
@@ -20,6 +20,7 @@ object Http {
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
+        .cookieJar(SessionManager.PersistentCookieJar)
         .addInterceptor(HeaderInterceptor())
         .build()
 
@@ -36,8 +37,9 @@ object Http {
             val b = req.newBuilder()
                 .header("User-Agent", UA)
                 .header("Accept-Language", "zh-CN,zh;q=0.9")
+            // Cookie 由 PersistentCookieJar 统一注入，不能在这里手工拼：
+            // 手工拼会绕过 domain/path 匹配，把 taobao 的 Cookie 发给 youku
             referer?.let { b.header("Referer", it) }
-            SessionManager.cookieHeaderFor(req.url.toString())?.let { b.header("Cookie", it) }
             return chain.proceed(b.build())
         }
     }

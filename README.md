@@ -50,6 +50,18 @@ app/src/main/java/com/youku/tv/
 
 SSR 数据字段会随优酷发版变动，若列表再次变空，先看 logcat `YoukuTV-DATA` 标签的条数。
 
+## 登录 / 分集 / 播放适配记录（2026-12）
+
+| 问题 | 根因 | 修复 |
+|---|---|---|
+| 登录不上 | `Http` 从未配置 CookieJar，扫码/网页登录返回的 Set-Cookie 全部丢弃，`isLoggedIn()` 永远 false | OkHttp 接 `SessionManager.PersistentCookieJar`，Cookie 持久化并自动按 domain/path 注入 |
+| 扫码失败 | 接口返回字段是 `url`（官方二维码图片），旧代码读不存在的 `qrCodeURL` 后自己拼链接 | 直接用官方二维码图片（Glide），下载失败才用 zxing 兜底 |
+| WebView 登录无效 | `getCookie()` 返回 `"a=1; b=2"` 多 Cookie 串，被当成一个 Set-Cookie 头解析 | 按 `;` 拆分逐个构造 Cookie |
+| 分集列表为空 | 播放页 SSR 只有单集信息，剧集列表由 JS 调 mtop 动态加载 | 用剧名搜索页 SSR 提取同名条目作分集（**只能拿到首尾几集**） |
+| 点播放跳移动网页且白屏 | `PlayUrlResolver` 用的 `play.youku.com/play/get.json` 实测 404，必然降级；WebPlayerActivity 用移动端 UA，`v.youku.com` 302 到 `m.youku.com` | 播放器兜底改 PC UA 加载 PC 播放页；原生 playurl 仍待真机抓包补签名 |
+
+> 分集列表的完整拉取需要 mtop 接口签名（`mtop.youku.detail.innovation.query`，appkey 24679788），JS bundle 里未暴露 appSecret，当前用搜索兜底。
+
 ## 上线前必须做的「真机校准」（2 处 TODO）
 
 沙箱/数据中心 IP 会被优酷风控拦截，以下接口需在**家庭网络真机环境抓包核对**一次：

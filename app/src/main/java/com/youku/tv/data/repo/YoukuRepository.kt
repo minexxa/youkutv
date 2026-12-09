@@ -61,7 +61,7 @@ object YoukuRepository {
 
     // ---------------- 详情 + 分集 ----------------
 
-    suspend fun detail(vid: String): VideoDetail? = withContext(Dispatchers.IO) {
+    suspend fun detail(vid: String, title: String = ""): VideoDetail? = withContext(Dispatchers.IO) {
         val pageUrl = "https://v.youku.com/v_show/id_$vid.html"
         // 1) 裸 HTML 内嵌 JSON
         var result = parseDetailFromHtml(vid, runCatching { Http.getText(pageUrl) }.getOrNull())
@@ -69,9 +69,44 @@ object YoukuRepository {
         if (result == null) {
             result = parseDetailFromHtml(vid, WebViewFetcher.fetchHtml(pageUrl))
         }
+        // 3) 分集列表：播放页 SSR 只有单集信息，用剧名搜索补齐（优酷搜索页带首尾集）
+        if (result != null && result.episodes.isEmpty() && title.isNotBlank()) {
+            val episodes = episodesFromSearch(title)
+            if (episodes.isNotEmpty()) result = result.copy(episodes = episodes)
+        }
         Log.i(TAG, "详情[$vid] ${if (result != null) "OK 分集${result.episodes.size}" else "失败"}")
         result
     }
+
+    /** 从剧名搜索页的 SSR 里提取同名的视频条目作为分集（接口只给首尾几集） */
+    private suspend fun episodesFromSearch(title: String): List<Episode> {
+        val key = title.replace(Regex("""第\s*\d+\s*集.*$"""), "").trim().take(12)
+        if (key.length < 2) return emptyList()
+        val url = "https://search.youku.com/search_video?keyword=" + URLEncoder.encode(key, "UTF-8")
+        val html = runCatching { Http.getText(url) }.getOrNull() ?: return emptyList()
+        val json = extractScriptJson(html, "__INITIAL_DATA__") ?: return emptyList()
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
+        val out = mutableListOf<Episode>()
+        root.optJSONArray("originNodes")?.let { collectEpisodes(it, key, out) }
+        return out.distinctBy { it.vid }
+            .sortedBy { epOrder(it.title) }
+            .take(60)
+    }
+
+    private fun collectEpisodes(node: Any?, key: String, out: MutableList<Episode>) {
+        when (node) {
+            is JSONObject -> {
+                val t = node.optString("title")
+                val v = node.optString("videoId").takeIf { it.isValidVid() }
+                if (t.contains(key) && v != null) out.add(Episode(t, v))
+                node.keys().forEachRemaining { collectEpisodes(node.opt(it), key, out) }
+            }
+            is JSONArray -> for (i in 0 until node.length()) collectEpisodes(node.opt(i), key, out)
+        }
+    }
+
+    private fun epOrder(title: String): Int =
+        Regex("""(\d+)""").find(title)?.groupValues?.get(1)?.toIntOrNull() ?: Int.MAX_VALUE
 
     private fun parseDetailFromHtml(fallbackVid: String, body: String?): VideoDetail? {
         if (body == null) return null

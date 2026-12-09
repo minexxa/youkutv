@@ -29,7 +29,8 @@ object QrLoginHelper {
     const val STATE_SUCCESS = 3
     const val STATE_ERROR = -1
 
-    data class QrCode(val lgToken: String, val content: String)
+    /** imageUrl 是接口返回的二维码图片；content 是 zxing 兜底用的扫码链接 */
+    data class QrCode(val lgToken: String, val content: String, val imageUrl: String? = null)
     data class PollResult(val state: Int, val message: String)
 
     /** 生成二维码 */
@@ -40,11 +41,15 @@ object QrLoginHelper {
         )
         val json = JSONObject(stripJsonp(text))
         val token = json.getString("lgToken")
+        // 实测接口返回的是 url（二维码图片，//img.alicdn.com/...png），不是 qrCodeURL。
+        // 直接用官方二维码图片最可靠，自己拼链接扫出来未必能登录。
+        val imageUrl = json.optString("url").takeIf { it.isNotBlank() }?.let {
+            if (it.startsWith("//")) "https:$it" else it
+        }
         val content = json.optString("qrCodeURL").ifEmpty {
-            // 二维码内容即扫码跳转链接（含 lgToken）
             "https://login.m.taobao.com/qrcodeCheck.htm?lgToken=$token"
         }
-        QrCode(token, content)
+        QrCode(token, content, imageUrl)
     }
 
     /** 轮询扫码状态 */

@@ -42,7 +42,7 @@ class DetailsActivity : FragmentActivity() {
         val recycler = findViewById<RecyclerView>(R.id.rvEpisodes)
 
         lifecycleScope.launch {
-            val detail = YoukuRepository.detail(vid)
+            val detail = YoukuRepository.detail(vid, title)
             tvTitle.text = detail?.title ?: title
             tvDesc.text = detail?.desc ?: ""
             tvScore.text = detail?.score?.let { "评分 $it" } ?: ""

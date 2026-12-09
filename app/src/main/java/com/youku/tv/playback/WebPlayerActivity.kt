@@ -10,6 +10,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.fragment.app.FragmentActivity
 import com.youku.tv.auth.SessionManager
+import com.youku.tv.data.remote.Http
 
 /** 兜底播放：WebView 加载优酷官方 H5 播放页（登录态已同步到 WebView Cookie，权限跟随账号） */
 class WebPlayerActivity : FragmentActivity() {
@@ -34,9 +35,14 @@ class WebPlayerActivity : FragmentActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            userAgentString = "Mozilla/5.0 (Linux; Android 9; TV) AppleWebKit/537.36 " +
-                "Chrome/119 Mobile Safari/537.36"
+            // 关键：移动端 UA 会让 v.youku.com 302 到 m.youku.com，
+            // 移动 H5 在 TV WebView 上经常白屏。统一用 PC UA 加载 PC 播放页。
+            userAgentString = Http.UA
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            javaScriptCanOpenWindowsAutomatically = true
             cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
