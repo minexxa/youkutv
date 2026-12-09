@@ -113,16 +113,21 @@ object YoukuRepository {
         return try {
             val json = extractScriptJson(body, "__INITIAL_DATA__") ?: return null
             val root = JSONObject(json)
-            // 当前播放页的关键信息都在 pageMap.extra，旧版字段路径已失效
+            // 播放页关键信息在 pageMap.extra（2026-12 实测字段路径）
             val extra = root.optJSONObject("pageMap")?.optJSONObject("extra")
-            val title = extra?.optString("videoTitle").takeUnless { it.isNullOrBlank() }
+            val showName = extra?.optString("showName").takeUnless { it.isNullOrBlank() }
+            // 标题优先用剧名（"嫁金钗"），比带集数的 "嫁金钗 21" 更适合做搜索兜底和展示
+            val title = showName
+                ?: extra?.optString("videoTitle").takeUnless { it.isNullOrBlank() }
                 ?: findFirstString(root, "introTitle") ?: "未知标题"
             val poster = extra?.optString("videoImg").takeUnless { it.isNullOrBlank() }
+                ?: extra?.optString("showImg").takeUnless { it.isNullOrBlank() }
                 ?: extra?.optString("videoImgV").takeUnless { it.isNullOrBlank() }
             val showId = extra?.optString("showId").takeUnless { it.isNullOrBlank() }
             val desc = findFirstString(root, "introTitle")
                 ?: findFirstString(root, "description")
-                ?: findFirstString(root, "subTitle")
+                ?: findFirstString(root, "showSubtitle")
+                ?: extra?.optString("showSubtitle").takeUnless { it.isNullOrBlank() }
             val score = findFirstString(root, "score")
             val episodes = parseEpisodes(root)
             VideoDetail(title,
@@ -134,15 +139,47 @@ object YoukuRepository {
         }
     }
 
+    /**
+     * 从播放页 SSR 提取完整选集列表。
+     *
+     * 2026-12 实测：选集在 moduleList[].components[] 中 title=="选集" 的组件里，
+     * 每集 vid 存在 item.action_value（JUMP_TO_VIDEO），标题在 item.title。
+     * 老实现只找 videos/episodes 数组，实际页面无此结构 → 剧集列表永远为空。
+     * 组件尾部会混入"猜你喜欢"（vid 为非法 UTF-8 替换字符），isValidVid 会过滤掉。
+     */
     private fun parseEpisodes(root: JSONObject): List<Episode> {
         val list = mutableListOf<Episode>()
+        // 1) 首选：选集组件（itemList 中含 JUMP_TO_VIDEO + action_value 的项）
+        findArrays(root, "itemList").forEach { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val action = o.optString("action_type")
+                if (action.isNotBlank() && action != "JUMP_TO_VIDEO") continue
+                val v = o.optString("action_value").ifEmpty { o.optString("videoId") }
+                    .ifEmpty { o.optString("vid") }
+                if (!v.isValidVid()) continue
+                val rawTitle = o.optString("title")
+                val t = rawTitle.ifEmpty {
+                    o.optString("stageStr").ifEmpty { "第${list.size + 1}集" }
+                }
+                list.add(Episode(t, v))
+            }
+        }
+        if (list.isNotEmpty()) {
+            // 正片优先：只保留"第N集"格式的条目；花絮/看点等无集数的项作为兜底
+            val numbered = list.filter { Regex("""第\s*\d+\s*集""").containsMatchIn(it.title) }
+            return (if (numbered.isNotEmpty()) numbered else list).distinctBy { it.vid }
+        }
+
+        // 2) 兼容旧结构：videos / episodes 数组
         val videos = findArrays(root, "videos").ifEmpty { findArrays(root, "episodes") }
         for (arr in videos) {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val v = o.optString("vid").ifEmpty { o.optString("videoId") }
+                if (!v.isValidVid()) continue
                 val t = o.optString("title").ifEmpty { "第${i + 1}集" }
-                if (v.isNotEmpty()) list.add(Episode(t, v))
+                list.add(Episode(t, v))
             }
             if (list.isNotEmpty()) break
         }

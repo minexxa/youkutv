@@ -13,6 +13,7 @@ app/src/main/java/com/youku/tv/
 │   ├── model/Models.kt             # VideoCard / VideoDetail / Episode
 │   ├── db/AppDatabase.kt           # Room：收藏 + 历史（含断点续播）
 │   ├── remote/Http.kt              # OkHttp 统一客户端（UA/Referer/Cookie/限频）
+│   ├── remote/MtopSigner.kt        # mtop H5 签名（握手取 token + md5 sign，appKey 24679788）
 │   └── repo/YoukuRepository.kt     # 爬取层：分类/搜索/详情/分集（防御式解析）
 ├── auth/
 │   ├── SessionManager.kt           # 登录态持久化（原生 Cookie + WebView 同步）
@@ -57,21 +58,34 @@ SSR 数据字段会随优酷发版变动，若列表再次变空，先看 logcat
 | 登录不上 | `Http` 从未配置 CookieJar，扫码/网页登录返回的 Set-Cookie 全部丢弃，`isLoggedIn()` 永远 false | OkHttp 接 `SessionManager.PersistentCookieJar`，Cookie 持久化并自动按 domain/path 注入 |
 | 扫码失败 | 接口返回字段是 `url`（官方二维码图片），旧代码读不存在的 `qrCodeURL` 后自己拼链接 | 直接用官方二维码图片（Glide），下载失败才用 zxing 兜底 |
 | WebView 登录无效 | `getCookie()` 返回 `"a=1; b=2"` 多 Cookie 串，被当成一个 Set-Cookie 头解析 | 按 `;` 拆分逐个构造 Cookie |
-| 分集列表为空 | 播放页 SSR 只有单集信息，剧集列表由 JS 调 mtop 动态加载 | 用剧名搜索页 SSR 提取同名条目作分集（**只能拿到首尾几集**） |
-| 点播放跳移动网页且白屏 | `PlayUrlResolver` 用的 `play.youku.com/play/get.json` 实测 404，必然降级；WebPlayerActivity 用移动端 UA，`v.youku.com` 302 到 `m.youku.com` | 播放器兜底改 PC UA 加载 PC 播放页；原生 playurl 仍待真机抓包补签名 |
+| 分集列表为空 | 旧 `parseEpisodes` 只找 `videos`/`episodes` 数组，但真实数据藏在 `moduleList[].components[]` 里 title=`选集` 的组件，每集 vid 在 `item.action_value`（`JUMP_TO_VIDEO`） | 按实测结构提取，**本地解析验证拿到完整 30 集**（"嫁金钗"），仅保留"第N集"正片，过滤花絮 |
+| 点播放跳移动网页且白屏 | `PlayUrlResolver` 用的 `play.youku.com/play/get.json` 实测 404，必然降级；WebPlayerActivity 用移动端 UA，`v.youku.com` 302 到 `m.youku.com` | 播放器兜底改 PC UA；原生通道改为 mtop `play.ups.appinfo.get`（见下） |
 
-> 分集列表的完整拉取需要 mtop 接口签名（`mtop.youku.detail.innovation.query`，appkey 24679788），JS bundle 里未暴露 appSecret，当前用搜索兜底。
+### mtop 签名（2026-12 抓包破解，无需 appSecret）
 
-## 上线前必须做的「真机校准」（2 处 TODO）
+之前判断"需要真机抓 appSecret"是**错误的**。签名是公开算法，本地已完整复现并拿到接口 SUCCESS：
 
-沙箱/数据中心 IP 会被优酷风控拦截，以下接口需在**家庭网络真机环境抓包核对**一次：
+```
+sign = md5(token + "&" + t + "&" + appKey + "&" + data)   // appKey = 24679788
+token = Set-Cookie:_m_h5_tk 的下划线前半段（首次不带 sign 请求触发下发）
+```
+
+实测结论：
+- `mtop.youku.columbus.ycp.query` → 播放页讨论区配置（非选集，70KB）
+- `mtop.youku.columbus.gateway.new.execute` → 首页/频道数据（ms_codes=`2019061000`）
+- `mtop.youku.detail.innovation.query` → 需要 `system_info`+`params`+`ms_codes` 三层包装，但拿全集**不必走它**（SSR 已够）
+- `mtop.youku.play.ups.appinfo.get` → 播放地址，需 `__PAGE_CONF__.defaultCkey` + 上述签名；本机请求 SUCCESS 但被风控返回 `-6004`（数据中心 IP），**m3u8 字段路径为协议推断，未在真机验证**
+
+## 上线前必须做的「真机校准」
+
+沙箱/数据中心 IP 会被优酷风控拦截，以下需在**家庭网络真机环境**核对一次：
 
 | 位置 | 内容 | 说明 |
 |---|---|---|
 | `QrLoginHelper` | 二维码生成/轮询端点 | 淘宝统一扫码流程公开可查，核对参数与域名差异 |
-| `PlayUrlResolver` | playurl 接口及签名 | 优酷现版本有 m5/walawala 签名，需抓包后补 sign 计算；在此之前会自动降级 WebView 播放（功能不受影响，体验差一档） |
+| `PlayUrlResolver` | m3u8 字段路径 | 签名/握手/ckey 已按抓包实现，本机被 `-6004` 风控拿不到 stream；真机若能拿到，请核对 `pickBestStream` 的字段路径，失败会自动降级 WebView 播放（功能不受影响） |
 
-> 剧集分集列表：播放页 SSR 当前只带单集信息，`parseEpisodes` 保留旧结构兼容；拿不到时详情页会显示"立即播放"单集入口。
+> 分集列表：SSR 已含完整选集，无需真机校准；若某次发版结构再变，`parseEpisodes` 会退回"立即播放"单集入口。
 
 ## 设计原则
 
