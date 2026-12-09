@@ -16,11 +16,23 @@ android {
         versionName = "0.1.0"
     }
 
+    // release 签名：keystore 与密码随仓库分发，仅用于个人项目自动出包，勿用于正式发布
+    signingConfigs {
+        create("release") {
+            storeFile = file("youkutv.jks")
+            storePassword = "youkutv2026"
+            keyAlias = "youkutv"
+            keyPassword = "youkutv2026"
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // debug 默认用 SDK 自带 debug.keystore，本身已签名，无需在此配置
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
