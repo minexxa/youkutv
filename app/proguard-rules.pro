@@ -1,0 +1,4 @@
+-keep class org.jsoup.** { *; }
+-keep class okhttp3.** { *; }
+-dontwarn okhttp3.**
+-dontwarn org.conscrypt.**
