@@ -58,7 +58,7 @@ class LoginActivity : FragmentActivity() {
                                 return false
                             }
                             override fun onResourceReady(
-                                resource: Drawable, model: Any?, target: Target<Drawable>,
+                                resource: Drawable, model: Any, target: Target<Drawable>,
                                 dataSource: DataSource, isFirstResource: Boolean
                             ): Boolean = false
                         }).into(ivQr)
