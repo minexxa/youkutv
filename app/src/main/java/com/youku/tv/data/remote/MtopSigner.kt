@@ -41,6 +41,13 @@ object MtopSigner {
     fun sign(data: String, t: String): String {
         val raw = "${token()}&$t&$APP_KEY&$data"
         val md5 = MessageDigest.getInstance("MD5").digest(raw.toByteArray(Charsets.UTF_8))
-        return buildString(32) { md5.forEach { append("%02x".format(it and 0xff)) } }
+        val hex = "0123456789abcdef"
+        return buildString(32) {
+            for (b in md5) {
+                val v = b.toInt() and 0xff   // Byte 需先转 Int，Kotlin 无 Byte and Int 中缀函数
+                append(hex[v ushr 4])
+                append(hex[v and 0x0f])
+            }
+        }
     }
 }
